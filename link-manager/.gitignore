@@ -1,0 +1,59 @@
+*.log
+.DS_Store
+.phpactor.json
+.phpunit.result.cache
+
+/.codex
+/.cursor/
+/.idea
+/.nova
+
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db
+
+
+# Secrets
+pushbullet_api_key.txt
+.env
+.env.backup
+.env.production
+
+# Runtime logs, dead-link audits, sync state
+logs/
+
+# Staging/archive dirs created by the import pipelines (bookmarks, loose-text URLs,
+# Pushbullet exports) -- transient working state, not source
+archives/
+
+# Local working directory the sorter scans/moves files out of
+2bsorted/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+
+#other
+old
