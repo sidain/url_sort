@@ -38,36 +38,63 @@ SNIPPET_MAX_CHARS = 1500
 DEFAULT_HEADERS = None
 
 # Categories that support [recent|current|dated] freshness prefixes
+# Ordered by domain from most specific to least specific
 AGE_PREFIXED_BASE_CATEGORIES = [
-    "news tech",
-    "news health",
-    "news bio",
-    "news political",
-    "artificial intelligence",
+    # AI & Programming
     "artificial intelligence programming",
+    "news artificial intelligence",
     "news programming",
+    # News
+    "news medical",
+    "news health",
+    "news tech",
+    "news political",
+    # Games
+    "games wow",
+    "games dnd",
+    "games non-wow",
+    # Shows & Movies
     "shows anime",
     "shows tv",
     "movies scifi",
     "movies fantasy",
     "movies horror",
-    "games wow",
-    "games dnd",
-    "games non-wow",
+    # Standalone / Platform
     "transformers",
+    "youtube",
 ]
 
 # Categories kept without a [recent|current|dated] prefix
+# Ordered by domain from most specific to least specific
 STATIC_CATEGORIES = [
-    "programming repositories",
+    # Books
+    "books programming",
     "books scifi",
     "books fantasy",
-    "books programming",
     "books other",
-    "products tech",
+    # Products
     "products video games",
+    "products tech",
     "products toys",
     "products other",
+    # Cooking
+    "cooking dessert",
+    "cooking snack",
+    "cooking meal",
+    "cooking other",
+    # Magick
+    "magick runes",
+    "magick sigils",
+    "magick spells",
+    "magick other",
+    # Holidays
+    "holiday halloween",
+    "holiday xmas",
+    # Visuals & Code/Reference
+    "infographics",
+    "digital graphics",
+    "art",
+    "programming repositories",
     "reference misc",
 ]
 
@@ -90,11 +117,34 @@ _MD_LINK_RE = re.compile(r"^\[[^\]]*\]\(([^)]+)\)$")
 
 
 def _clean_env_value(raw_val: str) -> str:
-    """Strip quotes, brackets, and Markdown link wrappers from an env/config value."""
+    """Strip inline comments, quotes, brackets, and Markdown link wrappers from an env/config value."""
     val = (raw_val or "").strip()
     md_match = _MD_LINK_RE.match(val)
     if md_match:
         val = md_match.group(1).strip()
+
+    in_single = False
+    in_double = False
+    escaped = False
+    cleaned_chars = []
+    for ch in val:
+        if escaped:
+            cleaned_chars.append(ch)
+            escaped = False
+            continue
+        if ch == "\\":
+            cleaned_chars.append(ch)
+            escaped = True
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            break
+        cleaned_chars.append(ch)
+
+    val = "".join(cleaned_chars).strip()
     val = val.strip('"').strip("'").strip("[]<>").strip()
     return val
 
@@ -313,9 +363,11 @@ def _normalize_base_category(raw_cat: str | None) -> str:
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
 
     alias_map = {
-        "ai": "artificial intelligence",
-        "artificial_intelligence": "artificial intelligence",
-        "ai_ml": "artificial intelligence",
+        "ai": "news artificial intelligence",
+        "artificial_intelligence": "news artificial intelligence",
+        "artificial intelligence": "news artificial intelligence",
+        "ai_ml": "news artificial intelligence",
+        "news_artificial_intelligence": "news artificial intelligence",
         "ai programming": "artificial intelligence programming",
         "artificial_intelligence_programming": "artificial intelligence programming",
         "ai_programming": "artificial intelligence programming",
@@ -323,9 +375,12 @@ def _normalize_base_category(raw_cat: str | None) -> str:
         "tech news": "news tech",
         "news_health": "news health",
         "health news": "news health",
-        "news_bio": "news bio",
-        "bio news": "news bio",
-        "biotech news": "news bio",
+        "news_medical": "news medical",
+        "medical news": "news medical",
+        "news_bio": "news medical",
+        "news bio": "news medical",
+        "bio news": "news medical",
+        "biotech news": "news medical",
         "news_political": "news political",
         "politics": "news political",
         "political news": "news political",
@@ -373,6 +428,40 @@ def _normalize_base_category(raw_cat: str | None) -> str:
         "products_other": "products other",
         "products to buy other": "products other",
         "transformers_tcg": "transformers",
+        "yt": "youtube",
+        "youtube_video": "youtube",
+        "youtube_videos": "youtube",
+        "videos": "youtube",
+        "magick_runes": "magick runes",
+        "runes": "magick runes",
+        "magick_sigils": "magick sigils",
+        "sigils": "magick sigils",
+        "magick_spells": "magick spells",
+        "spells": "magick spells",
+        "magick_other": "magick other",
+        "magick": "magick other",
+        "holiday_halloween": "holiday halloween",
+        "halloween": "holiday halloween",
+        "holiday_xmas": "holiday xmas",
+        "xmas": "holiday xmas",
+        "christmas": "holiday xmas",
+        "holiday christmas": "holiday xmas",
+        "digital_graphics": "digital graphics",
+        "graphics": "digital graphics",
+        "infographic": "infographics",
+        "cooking_dessert": "cooking dessert",
+        "dessert": "cooking dessert",
+        "desserts": "cooking dessert",
+        "cooking_meal": "cooking meal",
+        "meal": "cooking meal",
+        "meals": "cooking meal",
+        "recipe": "cooking meal",
+        "recipes": "cooking meal",
+        "cooking_snack": "cooking snack",
+        "snack": "cooking snack",
+        "snacks": "cooking snack",
+        "cooking_other": "cooking other",
+        "cooking": "cooking other",
         "other": "reference misc",
         "misc": "reference misc",
         "unknown": "unknown",
@@ -441,11 +530,18 @@ def classify_with_ollama(
         "'category'), and provide 2 to 5 concise lowercase 'tags'.\n"
         "Disambiguation rules:\n"
         "- Use 'artificial intelligence programming' for coding with AI, LLMs, agents, or ML dev tools.\n"
+        "- Use 'news artificial intelligence' for general AI/LLM/research news and updates.\n"
         "- Use 'news programming' for software/language/dev news not centered on AI.\n"
+        "- Use 'news medical' for medical, clinical, healthcare, or biotech/life-science news.\n"
+        "- Use 'news health' for general wellness, personal health, or public health coverage.\n"
         "- Use 'programming repositories' for code hosting repos (e.g., GitHub/GitLab projects).\n"
         "- Use 'games wow' for World of Warcraft, 'games dnd' for D&D / tabletop RPGs, and 'games non-wow' for other games.\n"
         "- Use 'products video games' for buying games/consoles/controllers, 'products tech' for gadgets/hardware, "
         "'products toys' for toys/collectibles, and 'products other' for other items to buy.\n"
+        "- Use 'magick runes', 'magick sigils', 'magick spells', or 'magick other' for occult/magick topics.\n"
+        "- Use 'holiday halloween' or 'holiday xmas' for Halloween or Christmas/holiday content.\n"
+        "- Use 'digital graphics', 'art', or 'infographics' for visual design, artwork, or data/visual charts.\n"
+        "- Use 'cooking dessert', 'cooking snack', 'cooking meal', or 'cooking other' for recipes, food prep, and cooking topics.\n"
         f"Allowed categories: {', '.join(ALL_BASE_CATEGORIES + ['unknown'])}\n\n"
         f"URL: {url}\n"
         f"Domain: {domain}\n"
@@ -511,7 +607,7 @@ def classify_with_ollama(
         return final_category, tags_str
 
     except Exception as e:
-        LOGGER.debug(f"Ollama classification skipped/failed for '{url}': {e}")
+        LOGGER.warning(f"Ollama classification failed for '{url}' (host={OLLAMA_HOST}, model={OLLAMA_MODEL}): {type(e).__name__}: {e}")
         return "unknown", None
 
 
@@ -579,9 +675,18 @@ def classify_db_links(
             LOGGER.info(f"No unclassified links found ({scope_label}) for Ollama pass.")
             return summary
 
+        try:
+            preflight_resp = requests.get(f"{OLLAMA_HOST.rstrip('/')}/api/tags", timeout=min(5, float(OLLAMA_TIMEOUT or 5)))
+            preflight_resp.raise_for_status()
+        except Exception as e:
+            LOGGER.warning(
+                f"Ollama preflight check failed at '{OLLAMA_HOST}' ({e}); skipping DB classification pass."
+            )
+            return summary
+
         LOGGER.info(
             f"Starting Ollama DB classification pass ({scope_label}) for {len(rows)} link(s) "
-            f"using '{OLLAMA_MODEL}'."
+            f"using '{OLLAMA_MODEL}' at '{OLLAMA_HOST}'."
         )
 
         def _classify_row(row_tuple):
@@ -615,6 +720,9 @@ def classify_db_links(
         heartbeat_every_n = 25
         heartbeat_every_secs = 20.0
 
+        consecutive_unknowns = 0
+        abort_after_unknowns = 10
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
             futures = {executor.submit(_classify_row, r): r for r in rows}
             for future in concurrent.futures.as_completed(futures):
@@ -637,8 +745,10 @@ def classify_db_links(
                             )
                     if resolved_cat != "unknown":
                         summary["classified"] += 1
+                        consecutive_unknowns = 0
                     else:
                         summary["still_unknown"] += 1
+                        consecutive_unknowns += 1
 
                     LOGGER.info(
                         f"Ollama classified ({completed_count}/{total_candidates}) id={row_id}: "
@@ -646,10 +756,20 @@ def classify_db_links(
                     )
                 except Exception as e:
                     summary["errors"] += 1
+                    consecutive_unknowns += 1
                     LOGGER.warning(
                         f"Failed classifying DB link ({completed_count}/{total_candidates}) "
                         f"id={row_id} ('{url}'): {e}"
                     )
+
+                if consecutive_unknowns >= abort_after_unknowns:
+                    LOGGER.warning(
+                        f"Aborting Ollama DB pass early after {consecutive_unknowns} consecutive "
+                        f"unclassified/failed items (check that '{OLLAMA_MODEL}' is pulled and Ollama is healthy)."
+                    )
+                    for f in futures:
+                        f.cancel()
+                    break
 
                 now_mono = time.monotonic()
                 due_by_count = (completed_count % heartbeat_every_n) == 0
@@ -685,7 +805,7 @@ def _load_env_file(env_path_str):
     if not os.path.exists(env_path_str):
         return
     try:
-        with open(env_path_str, "r", encoding="utf-8") as f:
+        with open(env_path_str, "r", encoding="utf-8-sig") as f:
             for line in f:
                 line = line.strip()
 
@@ -696,7 +816,7 @@ def _load_env_file(env_path_str):
                 key = _clean_env_value(key)
                 val = _clean_env_value(val)
 
-                if key and key not in os.environ:
+                if key:
                     os.environ[key] = val
     except OSError as e:
         LOGGER.warning(f"Could not read .env file '{env_path_str}': {e}")
@@ -825,7 +945,7 @@ def initialize():
         backoff_factor=0.5,
         status_forcelist=[500, 502, 503, 504],
         raise_on_status=False,
-        respect_retry_after_header=False,  # never sleep for a server-supplied Retry-After
+        respect_retry_after_header=False,
     )
 
     adapter = requests.adapters.HTTPAdapter(
@@ -1000,7 +1120,7 @@ def _looks_like_block_page(title: str | None, text: str | None) -> bool:
     """True if a 200 response looks like a CAPTCHA / bot-block interstitial rather than the real page."""
     title = (title or "").strip()
     text = (text or "").strip()
-    if len(text) > 5000:  # real articles are long; block pages are short
+    if len(text) > 5000:
         return False
     return bool(_BLOCK_PAGE_RE.search(title) or _BLOCK_PAGE_RE.search(text[:600]))
 
@@ -1038,30 +1158,17 @@ def _find_working_redirect_response(session, headers, timeout, bad_url):
     return None
 
 
-def _url(file_path):
+def _fetch_url_record(
+    url: str,
+    fallback_title: str | None = None,
+    source_label: str = "url",
+    created_at: str | None = None,
+    updated_at: str | None = None,
+):
     """
-    Process a single `.url` file: extract and normalize its URL, check liveness/metadata,
-    extract site meta dates, and return a record dictionary ready for `_upsert_url_result`.
+    Fetch a normalized URL, check liveness/metadata, extract site meta dates,
+    and return a record dictionary ready for `_upsert_url_result`.
     """
-    path = pathlib.Path(file_path)
-    source_label = f"_url/{path.name}"
-    fallback_title = path.stem.strip() or None
-
-    url, extract_err = _extract_url_from_shortcut(path)
-    if not url:
-        return {
-            "url": None,
-            "title": fallback_title,
-            "category": "unknown",
-            "status": "error",
-            "http_status": None,
-            "snippet": None,
-            "description": None,
-            "tags": None,
-            "source": source_label,
-            "error": extract_err or f"No valid URL found in '{path.name}'",
-        }
-
     session = HTTP_SESSION or requests.Session()
     headers = DEFAULT_HEADERS or {}
     timeout = REQUEST_TIMEOUT or 10
@@ -1071,8 +1178,8 @@ def _url(file_path):
     suspect_limit = SUSPECT_BODY_BYTES or 512
     snippet_limit = SNIPPET_MAX_CHARS or 1500
 
-    LOGGER.info(f"Fetching '{url}' ({path.name})")
-    deadline = time.monotonic() + 30  # hard wall-clock cap per URL
+    LOGGER.info(f"Fetching '{url}' ({source_label})")
+    deadline = time.monotonic() + 30
     resp = None
     try:
         header_attempts = [
@@ -1101,23 +1208,30 @@ def _url(file_path):
         effective_url = final_url or url
         status_code = resp.status_code
 
+        base_record = {
+            "url": effective_url,
+            "title": fallback_title,
+            "category": "unknown",
+            "status": "pending",
+            "http_status": status_code,
+            "snippet": None,
+            "description": None,
+            "tags": None,
+            "source": source_label,
+        }
+        if created_at:
+            base_record["created_at"] = created_at
+        if updated_at:
+            base_record["updated_at"] = updated_at
+
         if status_code == 503:
-            fallback_snippet = _build_url_context_summary(
+            base_record["status"] = "protected"
+            base_record["snippet"] = _build_url_context_summary(
                 effective_url,
                 fallback_title=fallback_title,
                 reason="HTTP 503 on every request (unavailable or bot-blocked)",
-            )
-            return {
-                "url": effective_url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "protected",
-                "http_status": status_code,
-                "snippet": fallback_snippet[:snippet_limit],
-                "description": None,
-                "tags": None,
-                "source": source_label,
-            }
+            )[:snippet_limit]
+            return base_record
 
         if status_code in dead_codes and resp.history:
             chain = " -> ".join([r.url for r in resp.history] + [resp.url])
@@ -1129,24 +1243,18 @@ def _url(file_path):
                 final_url, _ = normalize_url(resp.url)
                 effective_url = final_url or resp.url
                 status_code = resp.status_code
+                base_record["url"] = effective_url
+                base_record["http_status"] = status_code
             else:
-                fallback_snippet = _build_url_context_summary(
+                base_record["url"] = url
+                base_record["status"] = "caveat"
+                base_record["snippet"] = _build_url_context_summary(
                     url,
                     fallback_title=fallback_title,
                     reason=f"HTTP {status_code} after redirect; chain: {chain}",
-                )
+                )[:snippet_limit]
                 LOGGER.info(f"Caveat URL (HTTP {status_code} after redirect): {url} -> {resp.url}")
-                return {
-                    "url": url,
-                    "title": fallback_title,
-                    "category": "unknown",
-                    "status": "caveat",
-                    "http_status": status_code,
-                    "snippet": fallback_snippet[:snippet_limit],
-                    "description": None,
-                    "tags": None,
-                    "source": source_label,
-                }
+                return base_record
 
         if status_code in dead_codes:
             try:
@@ -1156,54 +1264,27 @@ def _url(file_path):
             LOGGER.debug(
                 f"Dead URL ({status_code}, suspect_short_body={len(preview) < suspect_limit}): {effective_url}"
             )
-            return {
-                "url": effective_url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "dead",
-                "http_status": status_code,
-                "snippet": None,
-                "description": None,
-                "tags": None,
-                "source": source_label,
-            }
+            base_record["status"] = "dead"
+            return base_record
 
         if status_code in caveat_codes:
-            fallback_snippet = _build_url_context_summary(
+            base_record["status"] = "caveat"
+            base_record["snippet"] = _build_url_context_summary(
                 effective_url,
                 fallback_title=fallback_title,
                 reason=f"HTTP {status_code} on every request (server error or blocked; re-check manually)",
-            )
+            )[:snippet_limit]
             LOGGER.info(f"Caveat URL (HTTP {status_code}): {effective_url}")
-            return {
-                "url": effective_url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "caveat",
-                "http_status": status_code,
-                "snippet": fallback_snippet[:snippet_limit],
-                "description": None,
-                "tags": None,
-                "source": source_label,
-            }
+            return base_record
 
         if status_code in protected_codes or status_code >= 400:
-            fallback_snippet = _build_url_context_summary(
+            base_record["status"] = "protected"
+            base_record["snippet"] = _build_url_context_summary(
                 effective_url,
                 fallback_title=fallback_title,
                 reason=f"HTTP {status_code} restricted/protected page",
-            )
-            return {
-                "url": effective_url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "protected",
-                "http_status": status_code,
-                "snippet": fallback_snippet[:snippet_limit],
-                "description": None,
-                "tags": None,
-                "source": source_label,
-            }
+            )[:snippet_limit]
+            return base_record
 
         chunks = bytearray()
         for chunk in resp.iter_content(chunk_size=8192):
@@ -1231,22 +1312,13 @@ def _url(file_path):
 
         if _looks_like_block_page(title_str, plain_text):
             LOGGER.info(f"Block/CAPTCHA page detected for '{effective_url}' (title: {title_str!r}).")
-            fallback_snippet = _build_url_context_summary(
+            base_record["status"] = "protected"
+            base_record["snippet"] = _build_url_context_summary(
                 effective_url,
                 fallback_title=fallback_title,
                 reason=f"Block/CAPTCHA page returned with HTTP {status_code}",
-            )
-            return {
-                "url": effective_url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "protected",
-                "http_status": status_code,
-                "snippet": fallback_snippet[:snippet_limit],
-                "description": None,
-                "tags": None,
-                "source": source_label,
-            }
+            )[:snippet_limit]
+            return base_record
 
         if plain_text:
             snippet = plain_text[:snippet_limit]
@@ -1264,17 +1336,11 @@ def _url(file_path):
             marker = f"[meta_date: {meta_date}]"
             enriched_desc = f"{meta_desc} {marker}" if meta_desc else marker
 
-        return {
-            "url": effective_url,
-            "title": title,
-            "category": "unknown",
-            "status": "active",
-            "http_status": status_code,
-            "snippet": snippet,
-            "description": enriched_desc,
-            "tags": None,
-            "source": source_label,
-        }
+        base_record["title"] = title
+        base_record["status"] = "active"
+        base_record["snippet"] = snippet
+        base_record["description"] = enriched_desc
+        return base_record
 
     except (
         requests.exceptions.Timeout,
@@ -1282,77 +1348,183 @@ def _url(file_path):
         urllib3.exceptions.MaxRetryError,
         urllib3.exceptions.TimeoutError,
     ) as e:
-        if _is_dns_resolution_error(e):
-            LOGGER.debug(f"DNS resolution failed for '{url}' ({path.name}): {e}")
-            return {
-                "url": url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "dead",
-                "http_status": None,
-                "snippet": None,
-                "description": None,
-                "tags": None,
-                "source": source_label,
-                "error": f"DNS resolution failed: {e}",
-            }
-
-        LOGGER.warning(f"Timeout/connection issue for '{url}' ({path.name}): {e}")
-        fallback_snippet = _build_url_context_summary(
-            url,
-            fallback_title=fallback_title,
-            reason=f"Connection/timeout restricted ({type(e).__name__})",
-        )
-        return {
+        is_dns = _is_dns_resolution_error(e)
+        if is_dns:
+            LOGGER.debug(f"DNS resolution failed for '{url}' ({source_label}): {e}")
+        else:
+            LOGGER.warning(f"Timeout/connection issue for '{url}' ({source_label}): {e}")
+        err_record = {
             "url": url,
             "title": fallback_title,
             "category": "unknown",
-            "status": "protected",
+            "status": "dead" if is_dns else "protected",
             "http_status": None,
-            "snippet": fallback_snippet[:snippet_limit],
+            "snippet": None if is_dns else _build_url_context_summary(
+                url,
+                fallback_title=fallback_title,
+                reason=f"Connection/timeout restricted ({type(e).__name__})",
+            )[:snippet_limit],
             "description": None,
             "tags": None,
             "source": source_label,
-            "error": str(e),
+            "error": f"DNS resolution failed: {e}" if is_dns else str(e),
         }
+        if created_at:
+            err_record["created_at"] = created_at
+        if updated_at:
+            err_record["updated_at"] = updated_at
+        return err_record
 
     except requests.RequestException as e:
-        if _is_dns_resolution_error(e):
-            LOGGER.debug(f"DNS resolution failed for '{url}' ({path.name}): {e}")
-            return {
-                "url": url,
-                "title": fallback_title,
-                "category": "unknown",
-                "status": "dead",
-                "http_status": None,
-                "snippet": None,
-                "description": None,
-                "tags": None,
-                "source": source_label,
-                "error": f"DNS resolution failed: {e}",
-            }
-
-        LOGGER.warning(f"Request error for '{url}' ({path.name}): {e}")
-        fallback_snippet = _build_url_context_summary(
-            url,
-            fallback_title=fallback_title,
-            reason=f"Request error ({type(e).__name__}); re-check manually",
-        )
-        return {
+        is_dns = _is_dns_resolution_error(e)
+        if is_dns:
+            LOGGER.debug(f"DNS resolution failed for '{url}' ({source_label}): {e}")
+        else:
+            LOGGER.warning(f"Request error for '{url}' ({source_label}): {e}")
+        err_record = {
             "url": url,
             "title": fallback_title,
             "category": "unknown",
-            "status": "caveat",
+            "status": "dead" if is_dns else "caveat",
             "http_status": None,
-            "snippet": fallback_snippet[:snippet_limit],
+            "snippet": None if is_dns else _build_url_context_summary(
+                url,
+                fallback_title=fallback_title,
+                reason=f"Request error ({type(e).__name__}); re-check manually",
+            )[:snippet_limit],
             "description": None,
             "tags": None,
             "source": source_label,
-            "error": str(e),
+            "error": f"DNS resolution failed: {e}" if is_dns else str(e),
         }
+        if created_at:
+            err_record["created_at"] = created_at
+        if updated_at:
+            err_record["updated_at"] = updated_at
+        return err_record
     finally:
         if resp is not None:
             resp.close()
+
+
+def _url(file_path):
+    """
+    Process a single `.url` file: extract and normalize its URL, check liveness/metadata,
+    extract site meta dates, and return a record dictionary ready for `_upsert_url_result`.
+    """
+    path = pathlib.Path(file_path)
+    source_label = f"_url/{path.name}"
+    fallback_title = path.stem.strip() or None
+
+    url, extract_err = _extract_url_from_shortcut(path)
+    if not url:
+        return {
+            "url": None,
+            "title": fallback_title,
+            "category": "unknown",
+            "status": "error",
+            "http_status": None,
+            "snippet": None,
+            "description": None,
+            "tags": None,
+            "source": source_label,
+            "error": extract_err or f"No valid URL found in '{path.name}'",
+        }
+
+    return _fetch_url_record(url, fallback_title=fallback_title, source_label=source_label)
+
+
+def fetch_missing_db_urls(
+    conn=None,
+    limit=None,
+    all_rows=None,
+    since_utc=None,
+):
+    """
+    Fallback pass over SQLite `links` rows that lack usable metadata (such as
+    `status = 'pending'` or missing `snippet`/`title` on unclassified rows) and
+    actively fetch their URLs before classification.
+    """
+    if BASE_DIR is None:
+        initialize()
+
+    sweep_all = CLASSIFY_ALL_DB if all_rows is None else bool(all_rows)
+
+    owns_conn = False
+    if conn is None:
+        conn = db_initialize()
+        owns_conn = True
+
+    stats = {"candidates": 0, "fetched": 0, "errors": 0}
+    try:
+        sql = """
+            SELECT id, url, title, snippet, source, created_at
+            FROM links
+            WHERE url IS NOT NULL AND TRIM(url) != ''
+              AND (category IS NULL OR TRIM(category) = '' OR LOWER(category) = 'unknown')
+              AND (
+                  LOWER(COALESCE(status, '')) = 'pending'
+                  OR snippet IS NULL OR TRIM(snippet) = ''
+                  OR title IS NULL OR TRIM(title) = ''
+              )
+        """
+        params: list = []
+        if not sweep_all:
+            cutoff = since_utc or RUN_STARTED_AT
+            if cutoff:
+                sql += " AND updated_at >= ?"
+                params.append(cutoff)
+
+        sql += " ORDER BY id ASC"
+        if limit is not None and int(limit) > 0:
+            sql += " LIMIT ?"
+            params.append(int(limit))
+
+        with DB_LOCK:
+            rows = conn.execute(sql, params).fetchall()
+
+        stats["candidates"] = len(rows)
+        if not rows:
+            LOGGER.info("No DB rows needing fallback URL fetch.")
+            return stats
+
+        LOGGER.info(f"Starting fallback URL fetch for {len(rows)} DB link(s).")
+
+        def _fetch_row(row_tuple):
+            row_id, url, title, snippet, source, created_at = row_tuple
+            rec = _fetch_url_record(
+                url,
+                fallback_title=title,
+                source_label=source or "db_fallback",
+                created_at=created_at,
+            )
+            if snippet and not rec.get("snippet"):
+                rec["snippet"] = snippet
+            return row_id, url, rec
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, int(FETCH_WORKERS))) as executor:
+            futures = {executor.submit(_fetch_row, r): r for r in rows}
+            for future in concurrent.futures.as_completed(futures):
+                row_id, url, *_ = futures[future]
+                try:
+                    _, _, rec = future.result()
+                    if (rec.get("url") or "").strip():
+                        _upsert_url_result(conn, rec)
+                        stats["fetched"] += 1
+                    else:
+                        stats["errors"] += 1
+                except Exception as e:
+                    stats["errors"] += 1
+                    LOGGER.warning(f"Fallback fetch failed for DB link id={row_id} ('{url}'): {e}")
+
+        LOGGER.info(
+            f"Fallback URL fetch finished: {stats['fetched']} fetched, "
+            f"{stats['errors']} error(s) out of {stats['candidates']} candidate(s)."
+        )
+        return stats
+    finally:
+        if owns_conn and conn is not None:
+            conn.close()
 
 
 def _long_path(p):
@@ -1395,7 +1567,7 @@ def _cleanup_empty_dirs(root_dir: pathlib.Path) -> None:
                 pass
 
 
-URL_HARD_TIMEOUT = 60  # seconds a single .url fetch may run before it is abandoned
+URL_HARD_TIMEOUT = 60
 
 
 def _iter_url_results(url_files, workers, hard_timeout):
@@ -1412,7 +1584,7 @@ def _iter_url_results(url_files, workers, hard_timeout):
             started[fp] = time.monotonic()
             try:
                 results[fp] = _url(fp)
-            except BaseException as e:  # noqa: BLE001
+            except BaseException as e:
                 results[fp] = e
 
     thread_by_fp = {}
@@ -1673,7 +1845,7 @@ def _fetch_pushbullet_pushes(cursor=None, batch_size=500, active=None):
         LOGGER.warning("PUSHBULLET_API_KEY is not set; skipping Pushbullet fetch.")
         return [], None
 
-    pushbullet_api_base = "https://api.pushbullet.com/v2/pushes"
+    pushbullet_api_base = "[https://api.pushbullet.com/v2/pushes](https://api.pushbullet.com/v2/pushes)"
     headers = {"Access-Token": token}
     safe_limit = max(1, min(int(batch_size), 500))
     params = {"limit": safe_limit}
@@ -1706,7 +1878,7 @@ def process_pushbullet(
     max_batches=None,
     max_empty_link_batches=3,
 ):
-    pushbullet_api_base = "https://api.pushbullet.com/v2/pushes"
+    pushbullet_api_base = "[https://api.pushbullet.com/v2/pushes](https://api.pushbullet.com/v2/pushes)"
     token = _clean_env_value(PUSHBULLET_API_KEY)
 
     owns_conn = False
@@ -1770,16 +1942,18 @@ def process_pushbullet(
                 created_ts = _push_timestamp_to_utc_str(push, ("created", "modified"))
                 modified_ts = _push_timestamp_to_utc_str(push, ("modified", "created"))
 
+                fetched = _fetch_url_record(
+                    url,
+                    fallback_title=title,
+                    source_label="pushbullet",
+                    created_at=created_ts,
+                    updated_at=modified_ts,
+                )
                 record = {
-                    "url": url,
-                    "title": title,
-                    "category": "unknown",
-                    "status": "pending",
-                    "http_status": None,
-                    "snippet": snippet_text,
+                    **fetched,
+                    "title": fetched.get("title") or title,
+                    "snippet": fetched.get("snippet") or snippet_text,
                     "source": "pushbullet",
-                    "tags": None,
-                    "description": None,
                     "created_at": created_ts,
                     "updated_at": modified_ts,
                 }
@@ -1873,9 +2047,10 @@ def _parse_cli_args(argv=None):
 def main(argv=None):
     """
     Main function to execute the URL organizer script:
-      1. Sync Pushbullet links into SQLite
+      1. Sync Pushbullet links into SQLite (including fetching URLs)
       2. Process local files (.url shortcuts -> DB + archives)
-      3. Run Ollama classification pass (session-only by default, or full DB with --all-db)
+      3. Run fallback fetch for DB rows missing usable metadata
+      4. Run Ollama classification pass (session-only by default, or full DB with --all-db)
     """
     args = _parse_cli_args(argv)
     initialize()
@@ -1888,6 +2063,12 @@ def main(argv=None):
 
             summary2 = process_files(file_paths=[], conn=conn)
             LOGGER.info(f"File processing summary: {summary2}")
+
+        fetch_stats = fetch_missing_db_urls(
+            conn=conn,
+            all_rows=True if args.all_db else None,
+        )
+        LOGGER.info(f"Fallback DB URL fetch summary: {fetch_stats}")
 
         summary3 = classify_db_links(
             conn=conn,

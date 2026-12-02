@@ -7,6 +7,9 @@ new class extends Component
 {   
     public function render()
     {
+        
+
+
         return $this->view([
             'links' => Link::query()->orderBy('id')->limit(100)->get(),
         ]);
@@ -18,20 +21,44 @@ new class extends Component
 <div>
     {{-- Walk as if you are kissing the Earth with your feet. - Thich Nhat Hanh --}}
 
-    <p> Links ({{ $links->count() }}) shown, max 100</p>
+    <div>
+        <p> Links ({{ $links->count() }}) shown, max 100</p>
+    </div>
 
-    <ul>
-        @forelse ($links as $link)
-            <li>
-                <strong>
-                    {{ $link->title ?? 'Untitled' }} <br />
-                    [ {{ $link->category ?? 'unknown' }} | {{ $link->status ?? 'pending' }} ] <br />
-                     {{ $link->url }}
-                </strong>
-            </li>
+    <div>
+    </div>
 
+    <div>
+        <!-- <table> -->
+        <div>
+            @forelse ($links as $link)
+                <div>
+                    <!-- <tr> -->
+                        <!-- <td> -->
+                            <strong>
+                                <span>
+                                    {{ $link->title ?? 'Untitled' }}
+                                </span>
+
+                                <span>
+                                    [ {{ $link->category ?? 'unknown' }}
+                                </span>
+
+                                <span>
+                                    | {{ $link->status ?? 'pending' }} ]
+                                </strong><br />
+
+                                <span>
+                                    {{ $link->url }}
+                                </span>
+                            </strong>
+                        <!-- </td> -->
+                    <!-- </tr> -->
+                </div><br />
             @empty
-                <li>No links found</li>
-        @endforelse
-    </ul>
+                    <!-- <tr><td><strong>No links found</strong></td></tr> -->
+            @endforelse
+        </div>
+        <!-- </table> -->
+    </div>
 </div>
